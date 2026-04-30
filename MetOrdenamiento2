@@ -1,0 +1,398 @@
+"""
+==================================================
+  ALGORITMOS DE ORDENAMIENTO — Interfaz Tkinter
+  ShellSort | QuickSort | HeapSort | Radix Sort
+==================================================
+"""
+
+import tkinter as tk
+from tkinter import ttk, messagebox
+import time
+import random
+
+# ──────────────────────────────────────────────
+#  PALETA DE COLORES (tema oscuro industrial)
+# ──────────────────────────────────────────────
+BG        = "#0f1117"
+BG2       = "#1a1d27"
+BG3       = "#252836"
+ACCENT    = "#00d4ff"
+ACCENT2   = "#ff6b35"
+SUCCESS   = "#00e676"
+TEXT      = "#e8eaf6"
+TEXT_DIM  = "#6b7280"
+BORDER    = "#2d3148"
+CARD      = "#1e2130"
+
+FONTS = {
+    "title"  : ("Courier New", 18, "bold"),
+    "sub"    : ("Courier New", 11, "bold"),
+    "mono"   : ("Courier New", 10),
+    "mono_sm": ("Courier New", 9),
+    "label"  : ("Courier New", 10, "bold"),
+    "btn"    : ("Courier New", 10, "bold"),
+    "result" : ("Courier New", 12, "bold"),
+}
+
+
+# ──────────────────────────────────────────────
+#  ALGORITMOS
+# ──────────────────────────────────────────────
+
+def shell_sort(arr):
+    n, gap = len(arr), len(arr) // 2
+    while gap > 0:
+        for i in range(gap, n):
+            temp, j = arr[i], i
+            while j >= gap and arr[j - gap] > temp:
+                arr[j] = arr[j - gap]
+                j -= gap
+            arr[j] = temp
+        gap //= 2
+    return arr
+
+def quick_sort(arr):
+    if len(arr) <= 1:
+        return arr
+    p = arr[len(arr) // 2]
+    return quick_sort([x for x in arr if x < p]) + \
+           [x for x in arr if x == p] + \
+           quick_sort([x for x in arr if x > p])
+
+def heap_sort(arr):
+    def heapify(a, n, i):
+        m = i; l = 2*i+1; r = 2*i+2
+        if l < n and a[l] > a[m]: m = l
+        if r < n and a[r] > a[m]: m = r
+        if m != i:
+            a[i], a[m] = a[m], a[i]
+            heapify(a, n, m)
+    n = len(arr)
+    for i in range(n//2-1, -1, -1): heapify(arr, n, i)
+    for i in range(n-1, 0, -1):
+        arr[0], arr[i] = arr[i], arr[0]
+        heapify(arr, i, 0)
+    return arr
+
+def radix_sort(arr):
+    if not arr: return arr
+    neg = [x for x in arr if x < 0]
+    pos = [x for x in arr if x >= 0]
+    def _r(lst):
+        if not lst: return lst
+        mx, exp = max(lst), 1
+        while mx // exp > 0:
+            c = [0]*10; out = [0]*len(lst)
+            for n in lst: c[(n//exp)%10] += 1
+            for i in range(1,10): c[i] += c[i-1]
+            for i in range(len(lst)-1,-1,-1):
+                idx = (lst[i]//exp)%10
+                out[c[idx]-1] = lst[i]; c[idx] -= 1
+            lst = out; exp *= 10
+        return lst
+    neg_ord = [-x for x in sorted(_r([abs(x) for x in neg]), reverse=True)]
+    return neg_ord + _r(pos)
+
+ALGORITHMS = {
+    "Shell Sort" : (shell_sort,  False),
+    "Quick Sort" : (quick_sort,  True),
+    "Heap Sort"  : (heap_sort,   False),
+    "Radix Sort" : (radix_sort,  True),
+}
+
+DESCRIPTIONS = {
+    "Shell Sort" : "Mejora de inserción con\nintervalos decrecientes.\nO(n log² n) promedio.",
+    "Quick Sort" : "Divide y vencerás\ncon pivote central.\nO(n log n) promedio.",
+    "Heap Sort"  : "Estructura de montículo\nmax-heap. In-place.\nO(n log n) siempre.",
+    "Radix Sort" : "Ordena dígito a dígito.\nSoporta negativos.\nO(nk) lineal.",
+}
+
+
+# ──────────────────────────────────────────────
+#  APLICACIÓN
+# ──────────────────────────────────────────────
+
+class SortApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Algoritmos de Ordenamiento")
+        self.configure(bg=BG)
+        self.resizable(False, False)
+        self.selected_algo = tk.StringVar(value="Shell Sort")
+        self._build_ui()
+        self._center_window()
+
+    def _center_window(self):
+        self.update_idletasks()
+        w, h = self.winfo_width(), self.winfo_height()
+        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        self.geometry(f"+{(sw-w)//2}+{(sh-h)//2}")
+
+    # ── UI BUILDER ─────────────────────────────
+
+    def _build_ui(self):
+        # ── Header ──
+        hdr = tk.Frame(self, bg=BG, pady=0)
+        hdr.pack(fill="x", padx=24, pady=(22, 0))
+
+        tk.Label(hdr, text="▶ SORT_LAB", font=FONTS["title"],
+                 bg=BG, fg=ACCENT).pack(side="left")
+        tk.Label(hdr, text="v1.0", font=FONTS["mono_sm"],
+                 bg=BG, fg=TEXT_DIM).pack(side="left", padx=(8, 0), pady=(6, 0))
+
+        # ── Separator ──
+        self._sep()
+
+        # ── Body ──
+        body = tk.Frame(self, bg=BG)
+        body.pack(fill="both", padx=24, pady=0)
+
+        # Left: input + algo selector
+        left = tk.Frame(body, bg=BG)
+        left.pack(side="left", fill="y", padx=(0, 14))
+
+        self._build_input_card(left)
+        self._build_algo_card(left)
+
+        # Right: output
+        right = tk.Frame(body, bg=BG)
+        right.pack(side="left", fill="both", expand=True)
+
+        self._build_output_card(right)
+
+        # ── Bottom bar ──
+        self._sep()
+        self._build_bottom_bar()
+
+    def _sep(self):
+        tk.Frame(self, bg=BORDER, height=1).pack(fill="x", padx=0, pady=8)
+
+    def _card(self, parent, title):
+        wrap = tk.Frame(parent, bg=CARD, bd=0, highlightbackground=BORDER,
+                        highlightthickness=1)
+        wrap.pack(fill="x", pady=(0, 12))
+        tk.Label(wrap, text=title, font=FONTS["label"],
+                 bg=CARD, fg=ACCENT2, anchor="w",
+                 padx=14, pady=8).pack(fill="x")
+        tk.Frame(wrap, bg=BORDER, height=1).pack(fill="x")
+        inner = tk.Frame(wrap, bg=CARD, padx=14, pady=12)
+        inner.pack(fill="x")
+        return inner
+
+    # ── INPUT CARD ─────────────────────────────
+
+    def _build_input_card(self, parent):
+        inn = self._card(parent, "// ENTRADA")
+
+        tk.Label(inn, text="Cantidad de números:", font=FONTS["label"],
+                 bg=CARD, fg=TEXT, anchor="w").pack(fill="x")
+
+        qty_row = tk.Frame(inn, bg=CARD)
+        qty_row.pack(fill="x", pady=(4, 10))
+
+        self.qty_var = tk.StringVar(value="5")
+        qty_entry = tk.Entry(qty_row, textvariable=self.qty_var,
+                             font=FONTS["mono"], bg=BG3, fg=ACCENT,
+                             insertbackground=ACCENT, relief="flat",
+                             width=8, bd=0,
+                             highlightbackground=BORDER, highlightthickness=1)
+        qty_entry.pack(side="left")
+
+        self._btn(qty_row, "GENERAR ALEATORIO", self._generate_random,
+                  color=TEXT_DIM).pack(side="left", padx=(10, 0))
+
+        tk.Label(inn, text="Números (separados por coma o espacio):",
+                 font=FONTS["label"], bg=CARD, fg=TEXT, anchor="w").pack(fill="x")
+
+        self.numbers_text = tk.Text(inn, font=FONTS["mono"], bg=BG3, fg=ACCENT,
+                                    insertbackground=ACCENT, relief="flat",
+                                    width=30, height=4, bd=0,
+                                    highlightbackground=BORDER,
+                                    highlightthickness=1, wrap="word")
+        self.numbers_text.pack(fill="x", pady=(4, 0))
+
+    # ── ALGORITHM CARD ─────────────────────────
+
+    def _build_algo_card(self, parent):
+        inn = self._card(parent, "// MÉTODO")
+
+        self.desc_label = tk.Label(inn, text="",
+                                   font=FONTS["mono_sm"], bg=CARD,
+                                   fg=TEXT_DIM, justify="left", anchor="w")
+        self.desc_label.pack(fill="x", pady=(0, 10))
+
+        for name in ALGORITHMS:
+            row = tk.Frame(inn, bg=CARD, cursor="hand2")
+            row.pack(fill="x", pady=2)
+
+            rb = tk.Radiobutton(row, text=name, variable=self.selected_algo,
+                                value=name, font=FONTS["btn"],
+                                bg=CARD, fg=TEXT, selectcolor=BG,
+                                activebackground=CARD, activeforeground=ACCENT,
+                                indicatoron=True, relief="flat",
+                                command=self._on_algo_change)
+            rb.pack(side="left")
+
+        self._on_algo_change()
+
+    def _on_algo_change(self):
+        self.desc_label.config(text=DESCRIPTIONS[self.selected_algo.get()])
+
+    # ── OUTPUT CARD ────────────────────────────
+
+    def _build_output_card(self, parent):
+        # Stats row
+        stats = tk.Frame(parent, bg=BG)
+        stats.pack(fill="x", pady=(0, 12))
+
+        self.time_lbl  = self._stat_box(stats, "TIEMPO",   "— ms")
+        self.count_lbl = self._stat_box(stats, "ELEMENTOS","—")
+        self.algo_lbl  = self._stat_box(stats, "MÉTODO",   "—")
+
+        # Original
+        inn_orig = self._card(parent, "// ARREGLO ORIGINAL")
+        self.orig_text = self._readonly_text(inn_orig)
+
+        # Sorted
+        inn_sort = self._card(parent, "// ARREGLO ORDENADO")
+        self.sort_text = self._readonly_text(inn_sort, fg=SUCCESS)
+
+        # Log
+        inn_log = self._card(parent, "// LOG")
+        self.log_text = tk.Text(inn_log, font=FONTS["mono_sm"],
+                                bg=BG3, fg=TEXT_DIM,
+                                insertbackground=ACCENT, relief="flat",
+                                width=44, height=5, bd=0,
+                                highlightbackground=BORDER,
+                                highlightthickness=1, state="disabled",
+                                wrap="word")
+        self.log_text.pack(fill="x")
+
+    def _stat_box(self, parent, label, value):
+        box = tk.Frame(parent, bg=CARD,
+                       highlightbackground=BORDER, highlightthickness=1)
+        box.pack(side="left", expand=True, fill="both", padx=(0, 8))
+        tk.Label(box, text=label, font=FONTS["mono_sm"],
+                 bg=CARD, fg=TEXT_DIM).pack(pady=(8, 0))
+        lbl = tk.Label(box, text=value, font=FONTS["result"],
+                       bg=CARD, fg=ACCENT)
+        lbl.pack(pady=(0, 8))
+        return lbl
+
+    def _readonly_text(self, parent, fg=TEXT):
+        t = tk.Text(parent, font=FONTS["mono"], bg=BG3, fg=fg,
+                    relief="flat", width=44, height=3, bd=0,
+                    highlightbackground=BORDER, highlightthickness=1,
+                    state="disabled", wrap="word")
+        t.pack(fill="x")
+        return t
+
+    # ── BOTTOM BAR ─────────────────────────────
+
+    def _build_bottom_bar(self):
+        bar = tk.Frame(self, bg=BG)
+        bar.pack(fill="x", padx=24, pady=(0, 18))
+
+        self._btn(bar, "⬛  LIMPIAR", self._clear).pack(side="left", padx=(0, 10))
+        self._btn(bar, "▶  ORDENAR", self._run_sort,
+                  color=ACCENT, size=11).pack(side="left")
+        # ── Botón Salir ──────────────────────────────────────────
+        self._btn(bar, "✖  SALIR", self.destroy, color="#ff4444").pack(side="right")
+        # ─────────────────────────────────────────────────────────
+        tk.Label(bar, text="© SORT_LAB 2025", font=FONTS["mono_sm"],
+                 bg=BG, fg=TEXT_DIM).pack(side="right", padx=(0, 14))
+
+    def _btn(self, parent, text, cmd, color=ACCENT2, size=10):
+        b = tk.Button(parent, text=text, command=cmd,
+                      font=("Courier New", size, "bold"),
+                      bg=BG3, fg=color, activebackground=BG2,
+                      activeforeground=color, relief="flat", bd=0,
+                      padx=14, pady=6, cursor="hand2",
+                      highlightbackground=BORDER, highlightthickness=1)
+        b.bind("<Enter>", lambda e: b.config(bg=BORDER))
+        b.bind("<Leave>", lambda e: b.config(bg=BG3))
+        return b
+
+    # ── ACTIONS ────────────────────────────────
+
+    def _parse_numbers(self):
+        raw = self.numbers_text.get("1.0", "end").strip()
+        if not raw:
+            return None, "No ingresaste ningún número."
+        tokens = raw.replace(",", " ").split()
+        nums = []
+        for t in tokens:
+            try:
+                nums.append(int(t))
+            except ValueError:
+                return None, f"'{t}' no es un entero válido."
+        return nums, None
+
+    def _generate_random(self):
+        try:
+            qty = int(self.qty_var.get())
+            if qty <= 0 or qty > 500:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Error", "Ingresa una cantidad entre 1 y 500.")
+            return
+        nums = [random.randint(-999, 999) for _ in range(qty)]
+        self.numbers_text.delete("1.0", "end")
+        self.numbers_text.insert("1.0", " ".join(map(str, nums)))
+        self._log(f"Generados {qty} números aleatorios entre -999 y 999.")
+
+    def _run_sort(self):
+        nums, err = self._parse_numbers()
+        if err:
+            messagebox.showerror("Error de entrada", err)
+            return
+
+        algo_name = self.selected_algo.get()
+        fn, retorna = ALGORITHMS[algo_name]
+        copia = nums.copy()
+
+        t0 = time.perf_counter()
+        result = fn(copia) if retorna else (fn(copia) or copia)
+        elapsed = (time.perf_counter() - t0) * 1000
+
+        # Update stats
+        self.time_lbl.config(text=f"{elapsed:.3f} ms")
+        self.count_lbl.config(text=str(len(nums)))
+        self.algo_lbl.config(text=algo_name.split()[0])
+
+        # Update text boxes
+        self._set_text(self.orig_text, " ".join(map(str, nums)))
+        self._set_text(self.sort_text, " ".join(map(str, result)))
+
+        self._log(f"[{algo_name}] {len(nums)} elementos → {elapsed:.3f} ms  ✓")
+
+    def _clear(self):
+        self.numbers_text.delete("1.0", "end")
+        self._set_text(self.orig_text, "")
+        self._set_text(self.sort_text, "")
+        self.time_lbl.config(text="— ms")
+        self.count_lbl.config(text="—")
+        self.algo_lbl.config(text="—")
+        self._log("Pantalla limpiada.")
+
+    def _set_text(self, widget, text):
+        widget.config(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("1.0", text)
+        widget.config(state="disabled")
+
+    def _log(self, msg):
+        ts = time.strftime("%H:%M:%S")
+        self.log_text.config(state="normal")
+        self.log_text.insert("end", f"[{ts}] {msg}\n")
+        self.log_text.see("end")
+        self.log_text.config(state="disabled")
+
+
+# ──────────────────────────────────────────────
+#  ENTRY POINT
+# ──────────────────────────────────────────────
+
+if __name__ == "__main__":
+    app = SortApp()
+    app.mainloop()
